@@ -12,7 +12,7 @@ edition = "2024"
 anyhow = "1"
 arc-swap = "1"
 clap = { version = "4", features = ["derive", "env"] }
-domain = { version = "0.12", features = ["resolv"] }
+domain = { version = "0.13", features = ["resolv"] }
 env_logger = "0.11"
 futures-util = { version = "0.3", default-features = false }
 hyper = { version = "1", features = ["server", "http1"] }
