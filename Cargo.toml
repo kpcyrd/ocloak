@@ -12,6 +12,7 @@ edition = "2024"
 anyhow = "1"
 arc-swap = "1"
 clap = { version = "4", features = ["derive", "env"] }
+clap_complete = "4"
 domain = { version = "0.13", features = ["resolv"] }
 env_logger = "0.11"
 futures-util = { version = "0.3", default-features = false }

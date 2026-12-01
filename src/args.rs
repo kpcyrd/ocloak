@@ -1,4 +1,5 @@
 use clap::{ArgAction, Parser};
+use clap_complete::Shell;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -39,6 +40,8 @@ pub enum Plumbing {
     QueryHttpsRr(QueryHttpsRr),
     /// Trace the rules applying to a given destination
     TraceRules(TraceRules),
+    /// Generate shell completions
+    Completions(Completions),
 }
 
 #[derive(Debug, Parser)]
@@ -60,4 +63,9 @@ pub struct TraceRules {
     pub config: PathBuf,
     /// The destination, e.g. example.com or example.com/foo/bar
     pub destination: String,
+}
+
+#[derive(Debug, Parser)]
+pub struct Completions {
+    pub shell: Shell,
 }

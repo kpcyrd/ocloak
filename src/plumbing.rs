@@ -1,10 +1,12 @@
-use crate::args::Plumbing;
+use crate::args::{Args, Plumbing};
 use crate::config::Config;
 use crate::dns;
 use crate::errors::*;
 use crate::rules::{Authorizer, Conclusion, Destination};
+use clap::CommandFactory;
 use domain::base::Rtype;
 use domain::rdata::Https;
+use std::io;
 
 pub async fn run(args: &Plumbing) -> Result<()> {
     match args {
@@ -69,6 +71,14 @@ pub async fn run(args: &Plumbing) -> Result<()> {
             }
 
             info!("Refusing request for host {:?}, no rule matched", dest.host);
+        }
+        Plumbing::Completions(completions) => {
+            clap_complete::generate(
+                completions.shell,
+                &mut Args::command(),
+                "ocloak",
+                &mut io::stdout(),
+            );
         }
     }
 
