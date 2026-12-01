@@ -6,7 +6,9 @@ use reqwest::{
     dns::{Addrs, Name, Resolve, Resolving},
     redirect,
 };
+use std::borrow::Cow;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::time::Duration;
 use tower_service::Service;
 
 const LOCAL_NETWORKS: &[IpNetwork] = &[
@@ -98,16 +100,42 @@ impl Resolve for Resolver {
     }
 }
 
-pub fn client(defaults: &Defaults) -> Result<reqwest::Client> {
-    let max_redirects = defaults.max_redirects;
+pub struct Settings<'a> {
+    pub system_proxy: bool,
+    pub user_agent: Cow<'a, str>,
+    pub connect_timeout: Duration,
+    pub read_timeout: Duration,
+    pub max_redirects: usize,
+}
+
+impl<'a> From<&'a Defaults> for Settings<'a> {
+    fn from(defaults: &'a Defaults) -> Self {
+        Self {
+            system_proxy: true,
+            user_agent: Cow::Borrowed(&defaults.user_agent),
+            connect_timeout: defaults.connect_timeout.value,
+            read_timeout: defaults.read_timeout.value,
+            max_redirects: defaults.max_redirects,
+        }
+    }
+}
+
+pub fn client(settings: &Settings) -> Result<reqwest::Client> {
+    let max_redirects = settings.max_redirects;
 
     let resolver = Resolver::default();
 
-    let http = reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder();
+
+    if !settings.system_proxy {
+        builder = builder.no_proxy();
+    }
+
+    let http = builder
         .dns_resolver(resolver)
-        .connect_timeout(defaults.connect_timeout.value)
-        .read_timeout(defaults.read_timeout.value)
-        .user_agent(&defaults.user_agent)
+        .connect_timeout(settings.connect_timeout)
+        .read_timeout(settings.read_timeout)
+        .user_agent(settings.user_agent.as_ref())
         .redirect(redirect::Policy::custom(move |attempt| {
             let url = attempt.url();
             debug!("Redirect attempted to: {:?}", url.as_str());
@@ -177,12 +205,14 @@ mod tests {
 
     #[tokio::test]
     async fn reqwest_identifies_dns_errors() {
-        let client = reqwest::Client::builder()
-            .no_proxy()
-            .dns_resolver(Resolver::default())
-            .timeout(std::time::Duration::from_secs(5))
-            .build()
-            .unwrap();
+        let client = client(&Settings {
+            system_proxy: false,
+            user_agent: "ocloak".into(),
+            connect_timeout: Duration::from_secs(5),
+            read_timeout: Duration::from_secs(5),
+            max_redirects: 2,
+        })
+        .unwrap();
         let url = "http://aaaaa.invalid/";
         let err = client.get(url).send().await.unwrap_err();
 
@@ -191,12 +221,14 @@ mod tests {
 
     #[tokio::test]
     async fn reqwest_identifies_localhost_error() {
-        let client = reqwest::Client::builder()
-            .no_proxy()
-            .dns_resolver(Resolver::default())
-            .timeout(std::time::Duration::from_secs(5))
-            .build()
-            .unwrap();
+        let client = client(&Settings {
+            system_proxy: false,
+            user_agent: "ocloak".into(),
+            connect_timeout: Duration::from_secs(5),
+            read_timeout: Duration::from_secs(5),
+            max_redirects: 2,
+        })
+        .unwrap();
         let url = "http://localhost/";
         let err = client.get(url).send().await.unwrap_err();
 
