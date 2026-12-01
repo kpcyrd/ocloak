@@ -16,6 +16,8 @@ const LOCAL_NETWORKS: &[IpNetwork] = &[
     ipv4_network(0, 0, 0, 0, 8).unwrap(),
     // 10.0.0.0/8
     ipv4_network(10, 0, 0, 0, 8).unwrap(),
+    // 100.64.0.0/10
+    ipv4_network(100, 64, 0, 0, 10).unwrap(),
     // 127.0.0.0/8
     ipv4_network(127, 0, 0, 0, 8).unwrap(),
     // 169.254.0.0/16
