@@ -17,6 +17,7 @@ env_logger = "0.11"
 futures-util = { version = "0.3", default-features = false }
 hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio", "server", "service", "http1"] }
+ipnetwork = "0.21"
 log = "0.4"
 memchr = "2"
 moka = { version = "0.12", features = ["future"] }

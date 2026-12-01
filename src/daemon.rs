@@ -202,7 +202,7 @@ async fn rejection(err: warp::Rejection) -> Result<impl warp::Reply, Infallible>
 pub async fn run(daemon: Daemon) -> Result<()> {
     let config = daemon.config;
 
-    let http = http::client(&config.defaults)?;
+    let http = http::client(&http::Settings::from(&config.defaults))?;
     let http = warp::any().map(move || http.clone());
 
     let resolver = Arc::new(Resolver::new().await);
