@@ -24,6 +24,8 @@ const LOCAL_NETWORKS: &[IpNetwork] = &[
     ipv4_network(192, 168, 0, 0, 16).unwrap(),
     // ::/8
     ipv6_network(0, 0, 0, 0, 0, 0, 0, 0, 8).unwrap(),
+    // fc00::/7
+    ipv6_network(0xfc00, 0, 0, 0, 0, 0, 0, 0, 7).unwrap(),
     // fe80::/10
     ipv6_network(0xfe80, 0, 0, 0, 0, 0, 0, 0, 10).unwrap(),
     // fec0::/10
