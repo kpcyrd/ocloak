@@ -261,6 +261,7 @@ impl Rule {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::http;
     use tokio::fs;
 
     #[test]
@@ -433,5 +434,12 @@ asdf = []
 
         let value = "12".parse::<HumanTime>();
         assert!(value.is_err());
+    }
+
+    #[tokio::test]
+    async fn example_matches_defaults() {
+        let config = Config::load("contrib/ocloak.conf".as_ref()).await.unwrap();
+        let http = http::Settings::from(&config.defaults);
+        assert_eq!(http, http::Settings::default());
     }
 }

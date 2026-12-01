@@ -102,12 +102,25 @@ impl Resolve for Resolver {
     }
 }
 
+#[derive(Debug, PartialEq)]
 pub struct Settings<'a> {
     pub system_proxy: bool,
     pub user_agent: Cow<'a, str>,
     pub connect_timeout: Duration,
     pub read_timeout: Duration,
     pub max_redirects: usize,
+}
+
+impl Default for Settings<'static> {
+    fn default() -> Self {
+        Self {
+            system_proxy: true,
+            user_agent: Cow::Borrowed("ohttp-relay"),
+            connect_timeout: Duration::from_secs(15),
+            read_timeout: Duration::from_secs(30),
+            max_redirects: 2,
+        }
+    }
 }
 
 impl<'a> From<&'a Defaults> for Settings<'a> {
@@ -209,10 +222,7 @@ mod tests {
     async fn reqwest_identifies_dns_errors() {
         let client = client(&Settings {
             system_proxy: false,
-            user_agent: "ocloak".into(),
-            connect_timeout: Duration::from_secs(5),
-            read_timeout: Duration::from_secs(5),
-            max_redirects: 2,
+            ..Default::default()
         })
         .unwrap();
         let url = "http://aaaaa.invalid/";
@@ -225,10 +235,7 @@ mod tests {
     async fn reqwest_identifies_localhost_error() {
         let client = client(&Settings {
             system_proxy: false,
-            user_agent: "ocloak".into(),
-            connect_timeout: Duration::from_secs(5),
-            read_timeout: Duration::from_secs(5),
-            max_redirects: 2,
+            ..Default::default()
         })
         .unwrap();
         let url = "http://localhost/";
