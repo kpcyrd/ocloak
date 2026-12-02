@@ -6,14 +6,14 @@ use crate::rules::Destination;
 use crate::server;
 use crate::signals;
 use futures_util::{Stream, StreamExt};
-use hyper::body::Buf;
+use hyper::body::{Buf, Bytes};
 use hyper::header::{CONTENT_TYPE, HeaderValue};
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::fs;
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{self, AsyncBufReadExt, BufReader};
 use tokio::time::{Duration, timeout};
 use tokio_util::io::ReaderStream;
 use warp::{
@@ -38,22 +38,37 @@ fn bad_gateway() -> impl warp::Reply {
     warp::reply::with_status("502 - Bad Gateway\n", StatusCode::BAD_GATEWAY)
 }
 
-async fn read_body_stream(
-    mut stream: impl Stream<Item = Result<impl Buf, warp::Error>> + Unpin + Send + Sync,
+fn stream_body(
+    body: impl Stream<Item = Result<impl Buf, warp::Error>> + Unpin + Send + Sync + 'static,
     read_timeout: Duration,
-    size_limit: usize,
-) -> Result<Vec<u8>> {
-    let mut buf = Vec::new();
-    while let Some(chunk) = timeout(read_timeout, stream.next()).await?.transpose()? {
-        let chunk = chunk.chunk();
+    size_limit: u64,
+) -> impl Stream<Item = io::Result<Bytes>> + Send + 'static {
+    futures_util::stream::try_unfold(
+        (body, size_limit),
+        move |(mut body, remaining)| async move {
+            let mut chunk = match timeout(read_timeout, body.next()).await {
+                Ok(Some(Ok(chunk))) => chunk,
+                Ok(Some(Err(err))) => return Err(io::Error::other(err)),
+                Ok(None) => return Ok(None),
+                Err(_) => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "request body read timed out",
+                    ));
+                }
+            };
 
-        if buf.len().saturating_add(chunk.len()) > size_limit {
-            return Err(anyhow!("Body size exceeds limit"));
-        }
+            let chunk = chunk.copy_to_bytes(chunk.remaining());
+            trace!("Forwarding ohttp request body chunk: {chunk:?}");
 
-        buf.extend_from_slice(chunk);
-    }
-    Ok(buf)
+            let len = chunk.len();
+            let Some(remaining) = remaining.checked_sub(len as u64) else {
+                return Err(io::Error::other("request body exceeds size limit"));
+            };
+
+            Ok(Some((chunk, (body, remaining))))
+        },
+    )
 }
 
 async fn ohttp_post(
@@ -62,7 +77,7 @@ async fn ohttp_post(
     shared: Arc<Shared>,
     path: Tail,
     content_type: Option<String>,
-    body: impl Stream<Item = Result<impl Buf, warp::Error>> + Unpin + Send + Sync,
+    body: impl Stream<Item = Result<impl Buf, warp::Error>> + Unpin + Send + Sync + 'static,
 ) -> Result<impl warp::Reply, Infallible> {
     if content_type.as_deref() != Some("message/ohttp-req") {
         return Ok(warp::reply::with_status(
@@ -96,36 +111,21 @@ async fn ohttp_post(
         }
     };
 
-    // Read request body
-    let Ok(body) = read_body_stream(
+    // Prepare request stream
+    let body = stream_body(
         body,
         config.defaults.read_timeout.value,
-        config
-            .defaults
-            .max_request_size
-            .value
-            .try_into()
-            .unwrap_or(usize::MAX),
-    )
-    .await
-    else {
-        return Ok(warp::reply::with_status(
-            "408 - Request Timeout\n",
-            StatusCode::REQUEST_TIMEOUT,
-        )
-        .into_response());
-    };
+        config.defaults.max_request_size.value,
+    );
 
     // Prepare the request
     let url = dest.to_url();
-    debug!("Forwarding ohttp request: {url:?} ({} bytes)", body.len());
-    trace!("Forwarding ohttp request body: {body:?}");
+    debug!("Forwarding ohttp request: {url:?}");
 
     let gateway_response = http
         .post(url)
         .header("Content-Type", "message/ohttp-req")
-        // .body(reqwest::Body::wrap_stream(body.into_data_stream()))
-        .body(body)
+        .body(reqwest::Body::wrap_stream(body))
         .send()
         .await;
 
