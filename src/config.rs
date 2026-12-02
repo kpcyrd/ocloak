@@ -171,7 +171,6 @@ pub struct Defaults {
     pub connect_timeout: HumanTime,
     #[serde_as(as = "DisplayFromStr")]
     pub read_timeout: HumanTime,
-    pub max_redirects: usize,
 }
 
 // Used by HumanSize and HumanTime parsing functions
@@ -317,7 +316,6 @@ asdf = []
                     user_agent: "ohttp-relay".into(),
                     connect_timeout: "15s".parse().unwrap(),
                     read_timeout: "30s".parse().unwrap(),
-                    max_redirects: 2,
                 },
                 allowed: vec![Rule {
                     hosts: ["*".into()].into_iter().collect(),
@@ -367,7 +365,6 @@ asdf = []
                     user_agent: "ohttp-relay".into(),
                     connect_timeout: "15s".parse().unwrap(),
                     read_timeout: "30s".parse().unwrap(),
-                    max_redirects: 2,
                 },
                 allowed: vec![
                     Rule {

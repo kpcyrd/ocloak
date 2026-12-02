@@ -108,7 +108,6 @@ pub struct Settings<'a> {
     pub user_agent: Cow<'a, str>,
     pub connect_timeout: Duration,
     pub read_timeout: Duration,
-    pub max_redirects: usize,
 }
 
 impl Default for Settings<'static> {
@@ -118,7 +117,6 @@ impl Default for Settings<'static> {
             user_agent: Cow::Borrowed("ohttp-relay"),
             connect_timeout: Duration::from_secs(15),
             read_timeout: Duration::from_secs(30),
-            max_redirects: 2,
         }
     }
 }
@@ -130,14 +128,11 @@ impl<'a> From<&'a Defaults> for Settings<'a> {
             user_agent: Cow::Borrowed(&defaults.user_agent),
             connect_timeout: defaults.connect_timeout.value,
             read_timeout: defaults.read_timeout.value,
-            max_redirects: defaults.max_redirects,
         }
     }
 }
 
 pub fn client(settings: &Settings) -> Result<reqwest::Client> {
-    let max_redirects = settings.max_redirects;
-
     let resolver = Resolver::default();
 
     let mut builder = reqwest::Client::builder();
@@ -151,18 +146,7 @@ pub fn client(settings: &Settings) -> Result<reqwest::Client> {
         .connect_timeout(settings.connect_timeout)
         .read_timeout(settings.read_timeout)
         .user_agent(settings.user_agent.as_ref())
-        .redirect(redirect::Policy::custom(move |attempt| {
-            let url = attempt.url();
-            debug!("Redirect attempted to: {:?}", url.as_str());
-
-            if attempt.previous().len() > max_redirects {
-                attempt.error("too many redirects")
-            } else if Some(url.origin()) != attempt.previous().last().map(|u| u.origin()) {
-                attempt.error("can't redirect to different security origin")
-            } else {
-                attempt.follow()
-            }
-        }))
+        .redirect(redirect::Policy::none())
         .build()?;
     Ok(http)
 }

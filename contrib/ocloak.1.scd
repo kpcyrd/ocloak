@@ -64,10 +64,6 @@ Specify durations as strings with an *ms*, *s*, *m*, or *h* suffix (for example,
 *max\_request\_size=*
 	The maximum size of an encapsulated HTTP request.
 
-*max\_redirects=*
-	Maximum number of redirects to follow from a gateway. Redirects must stay on
-	the same origin (scheme, host and port).
-
 *user\_agent=*
 	Value of the User-Agent header sent to the gateway.
 
