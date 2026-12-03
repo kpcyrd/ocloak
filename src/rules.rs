@@ -63,84 +63,122 @@ impl<'a> Destination<'a> {
 
     /// Check if the destination is allowed by evaluating all rules
     pub async fn authorize(
-        &self,
+        &'a self,
         resolver: &Resolver,
         rules: &'a [Rule],
-    ) -> Result<Option<Cow<'_, Self>>> {
-        let mut dns_ohttp_discovery_available = None;
+    ) -> Result<Option<Cow<'a, Self>>> {
+        let mut auth = Authorizer::new(resolver);
 
         for (i, rule) in rules.iter().enumerate() {
-            // Check if the rule's `host=` selector applies
-            if !self.matches_rule_selector(rule) {
-                continue;
-            }
-
-            // If the rule requires DNS-based OHTTP discovery, check DNS if not done yet
-            if rule.require_dns_ohttp_discovery {
-                trace!(
-                    "Rule requires DNS-based OHTTP discovery for host {:?}",
-                    self.host
-                );
-
-                let discovered = if let Some(result) = dns_ohttp_discovery_available {
-                    result
-                } else {
-                    let result = resolver.probe_ohttp(&self.host).await?.unwrap_or(false);
-                    dns_ohttp_discovery_available = Some(result);
-                    result
-                };
-
-                if discovered {
-                    debug!(
-                        "Successfully detected DNS-based OHTTP discovery for host {:?}",
-                        self.host
-                    );
-                } else {
-                    continue;
-                }
-            }
-
-            let dest = if self.path.is_none() {
-                if rule.deny {
-                    None
-                } else
-                // If the destination has not specified a path
-                if let Some(path) = &rule.path {
-                    // The rule specifies a path, use it, but strip the leading slash if present
-                    let path = path.trim_prefix("/");
-                    Some(Cow::Owned(Self {
-                        host: self.host.clone(),
-                        path: Some(Cow::Borrowed(path)),
-                    }))
-                } else {
-                    // Leave the path as `None`, implies default path
-                    Some(Cow::Borrowed(self))
-                }
-            } else if !rule.deny && rule.arbitrary_paths == Some(true) {
-                // If a custom path is set and the rule allows arbitrary paths, permit it
-                Some(Cow::Borrowed(self))
-            } else if rule.deny && rule.arbitrary_paths != Some(false) {
-                // If a custom path is set and the rule is a deny rule, proceed
-                // with this rule unless arbitrary_paths is explicitly set to false
-                None
-            } else {
+            let Some(conclusion) = auth.check(self, rule).await? else {
                 continue;
             };
 
             trace!("Request has matched rule #{i}");
 
-            if let Some(dest) = dest {
-                // Return the resolved, permitted destination
-                return Ok(Some(dest));
-            } else {
-                // Indicate the request has no permitted destination
-                debug!("Request for host {:?} denied by rule #{i}", self.host);
-                return Ok(None);
+            match conclusion {
+                Conclusion::Allowed(dest) => {
+                    // Return the resolved, permitted destination
+                    return Ok(Some(dest));
+                }
+                Conclusion::Denied => {
+                    // Indicate the request has no permitted destination
+                    debug!("Request for host {:?} denied by rule #{i}", self.host);
+                    return Ok(None);
+                }
             }
         }
 
         debug!("Refusing request for host {:?}, no rule matched", self.host);
         Ok(None)
+    }
+}
+
+pub enum Conclusion<'a> {
+    Allowed(Cow<'a, Destination<'a>>),
+    Denied,
+}
+
+pub struct Authorizer<'a> {
+    resolver: &'a Resolver,
+    pub dns_ohttp_discovery_available: Option<bool>,
+}
+
+impl<'a> Authorizer<'a> {
+    pub fn new(resolver: &'a Resolver) -> Self {
+        Self {
+            resolver,
+            dns_ohttp_discovery_available: None,
+        }
+    }
+
+    pub async fn check<'b>(
+        &mut self,
+        dest: &'b Destination<'b>,
+        rule: &'b Rule,
+    ) -> Result<Option<Conclusion<'b>>> {
+        // Check if the rule's `host=` selector applies
+        if !dest.matches_rule_selector(rule) {
+            return Ok(None);
+        }
+
+        // If the rule requires DNS-based OHTTP discovery, check DNS if not done yet
+        if rule.require_dns_ohttp_discovery {
+            trace!(
+                "Rule requires DNS-based OHTTP discovery for host {:?}",
+                dest.host
+            );
+
+            let discovered = if let Some(result) = self.dns_ohttp_discovery_available {
+                result
+            } else {
+                let result = self
+                    .resolver
+                    .probe_ohttp(&dest.host)
+                    .await?
+                    .unwrap_or(false);
+                self.dns_ohttp_discovery_available = Some(result);
+                result
+            };
+
+            if discovered {
+                debug!(
+                    "Successfully detected DNS-based OHTTP discovery for host {:?}",
+                    dest.host
+                );
+            } else {
+                return Ok(None);
+            }
+        }
+
+        let conclusion = if dest.path.is_none() {
+            if rule.deny {
+                Conclusion::Denied
+            } else
+            // If the destination has not specified a path
+            if let Some(path) = &rule.path {
+                // The rule specifies a path, use it, but strip the leading slash if present
+                let path = path.trim_prefix("/");
+                Conclusion::Allowed(Cow::Owned(Destination {
+                    host: dest.host.clone(),
+                    path: Some(Cow::Borrowed(path)),
+                }))
+            } else {
+                // Leave the path as `None`, implies default path
+                Conclusion::Allowed(Cow::Borrowed(dest))
+            }
+        } else if !rule.deny && rule.arbitrary_paths == Some(true) {
+            // If a custom path is set and the rule allows arbitrary paths, permit it
+            Conclusion::Allowed(Cow::Borrowed(dest))
+        } else if rule.deny && rule.arbitrary_paths != Some(false) {
+            // If a custom path is set and the rule is a deny rule, proceed
+            // with this rule unless arbitrary_paths is explicitly set to false
+            Conclusion::Denied
+        } else {
+            return Ok(None);
+        };
+
+        Ok(Some(conclusion))
     }
 }
 
