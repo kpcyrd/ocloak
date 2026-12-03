@@ -70,9 +70,11 @@ impl<'a> Destination<'a> {
         let mut auth = Authorizer::new(resolver);
 
         for (i, rule) in rules.iter().enumerate() {
-            let Some(conclusion) = auth.check(self, rule).await? else {
+            let conclusion = auth.check(self, rule).await?;
+
+            if !conclusion.is_final() {
                 continue;
-            };
+            }
 
             trace!("Request has matched rule #{i}");
 
@@ -86,6 +88,7 @@ impl<'a> Destination<'a> {
                     debug!("Request for host {:?} denied by rule #{i}", self.host);
                     return Ok(None);
                 }
+                _ => (),
             }
         }
 
@@ -97,6 +100,15 @@ impl<'a> Destination<'a> {
 pub enum Conclusion<'a> {
     Allowed(Cow<'a, Destination<'a>>),
     Denied,
+    HostMismatch,
+    OhttpDiscoveryFailed,
+    PathRejected,
+}
+
+impl Conclusion<'_> {
+    pub fn is_final(&self) -> bool {
+        matches!(self, Conclusion::Allowed(_) | Conclusion::Denied)
+    }
 }
 
 pub struct Authorizer<'a> {
@@ -116,10 +128,10 @@ impl<'a> Authorizer<'a> {
         &mut self,
         dest: &'b Destination<'b>,
         rule: &'b Rule,
-    ) -> Result<Option<Conclusion<'b>>> {
+    ) -> Result<Conclusion<'b>> {
         // Check if the rule's `host=` selector applies
         if !dest.matches_rule_selector(rule) {
-            return Ok(None);
+            return Ok(Conclusion::HostMismatch);
         }
 
         // If the rule requires DNS-based OHTTP discovery, check DNS if not done yet
@@ -147,7 +159,7 @@ impl<'a> Authorizer<'a> {
                     dest.host
                 );
             } else {
-                return Ok(None);
+                return Ok(Conclusion::OhttpDiscoveryFailed);
             }
         }
 
@@ -175,10 +187,10 @@ impl<'a> Authorizer<'a> {
             // with this rule unless arbitrary_paths is explicitly set to false
             Conclusion::Denied
         } else {
-            return Ok(None);
+            return Ok(Conclusion::PathRejected);
         };
 
-        Ok(Some(conclusion))
+        Ok(conclusion)
     }
 }
 
