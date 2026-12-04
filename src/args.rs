@@ -23,8 +23,10 @@ pub enum Subcommand {
 
 #[derive(Debug, Parser)]
 pub struct Daemon {
+    /// The address to bind the daemon to
     #[arg(short = 'B', long, env = "BIND_ADDR")]
     pub bind_addr: Option<SocketAddr>,
+    /// Path to the configuration file
     #[arg(short = 'c', long)]
     pub config: PathBuf,
 }
@@ -35,6 +37,8 @@ pub enum Plumbing {
     CheckDns(CheckDns),
     /// Query and print HTTPS RR for the given names
     QueryHttpsRr(QueryHttpsRr),
+    /// Trace the rules applying to a given destination
+    TraceRules(TraceRules),
 }
 
 #[derive(Debug, Parser)]
@@ -47,4 +51,13 @@ pub struct CheckDns {
 pub struct QueryHttpsRr {
     #[arg(required = true)]
     pub names: Vec<String>,
+}
+
+#[derive(Debug, Parser)]
+pub struct TraceRules {
+    /// Path to the configuration file
+    #[arg(short = 'c', long)]
+    pub config: PathBuf,
+    /// The destination, e.g. example.com or example.com/foo/bar
+    pub destination: String,
 }
