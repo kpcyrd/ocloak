@@ -2,11 +2,13 @@ use crate::args::{Args, Plumbing};
 use crate::config::Config;
 use crate::dns;
 use crate::errors::*;
+use crate::http;
 use crate::rules::{Authorizer, Conclusion, Destination};
 use clap::CommandFactory;
 use domain::base::Rtype;
 use domain::rdata::Https;
-use std::io;
+use ohttp::KeyConfig;
+use std::io::{self, IsTerminal, Write};
 
 pub async fn run(args: &Plumbing) -> Result<()> {
     match args {
@@ -36,6 +38,37 @@ pub async fn run(args: &Plumbing) -> Result<()> {
                     let value = record.data().params();
                     println!("{value}");
                 }
+            }
+        }
+        Plumbing::FetchKeyConfig(fetch) => {
+            let http = http::client(&http::Settings {
+                ..Default::default()
+            })?;
+            debug!("Fetching key config from gateway: {:?}", fetch.url);
+            let bytes = http
+                .get(&fetch.url)
+                .send()
+                .await
+                .with_context(|| format!("Failed to send http request: {:?}", fetch.url))?
+                .error_for_status()
+                .with_context(|| format!("Received http error: {:?}", fetch.url))?
+                .bytes()
+                .await
+                .with_context(|| format!("Failed to read response body: {:?}", fetch.url))?;
+
+            let keys =
+                KeyConfig::decode_list(&bytes).context("Failed to decode ohttp key config")?;
+
+            info!("Gateway provided {} key(s)", keys.len());
+            for key in &keys {
+                info!("- {key:?}");
+            }
+
+            let mut stdout = io::stdout();
+            if stdout.is_terminal() {
+                warn!("Refusing to print binary to terminal, pipe stdout to file or `hexdump -C`");
+            } else {
+                stdout.write_all(&bytes)?;
             }
         }
         Plumbing::TraceRules(trace) => {

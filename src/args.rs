@@ -38,6 +38,8 @@ pub enum Plumbing {
     CheckDns(CheckDns),
     /// Query and print HTTPS RR for the given names
     QueryHttpsRr(QueryHttpsRr),
+    /// Fetch the OHTTP gateway key configuration
+    FetchKeyConfig(FetchKeyConfig),
     /// Trace the rules applying to a given destination
     TraceRules(TraceRules),
     /// Generate shell completions
@@ -54,6 +56,12 @@ pub struct CheckDns {
 pub struct QueryHttpsRr {
     #[arg(required = true)]
     pub names: Vec<String>,
+}
+
+#[derive(Debug, Parser)]
+pub struct FetchKeyConfig {
+    /// URL of the OHTTP gateway endpoint
+    pub url: String,
 }
 
 #[derive(Debug, Parser)]
