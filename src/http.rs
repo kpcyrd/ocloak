@@ -105,6 +105,7 @@ impl Resolve for Resolver {
 #[derive(Debug, PartialEq)]
 pub struct Settings<'a> {
     pub system_proxy: bool,
+    pub block_local_networks: bool,
     pub user_agent: Cow<'a, str>,
     pub connect_timeout: Duration,
     pub read_timeout: Duration,
@@ -114,6 +115,7 @@ impl Default for Settings<'static> {
     fn default() -> Self {
         Self {
             system_proxy: true,
+            block_local_networks: true,
             user_agent: Cow::Borrowed("ohttp-relay"),
             connect_timeout: Duration::from_secs(15),
             read_timeout: Duration::from_secs(30),
@@ -125,6 +127,7 @@ impl<'a> From<&'a Defaults> for Settings<'a> {
     fn from(defaults: &'a Defaults) -> Self {
         Self {
             system_proxy: true,
+            block_local_networks: true,
             user_agent: Cow::Borrowed(&defaults.user_agent),
             connect_timeout: defaults.connect_timeout.value,
             read_timeout: defaults.read_timeout.value,
@@ -133,16 +136,18 @@ impl<'a> From<&'a Defaults> for Settings<'a> {
 }
 
 pub fn client(settings: &Settings) -> Result<reqwest::Client> {
-    let resolver = Resolver::default();
-
     let mut builder = reqwest::Client::builder();
 
     if !settings.system_proxy {
         builder = builder.no_proxy();
     }
 
+    if settings.block_local_networks {
+        let resolver = Resolver::default();
+        builder = builder.dns_resolver(resolver);
+    }
+
     let http = builder
-        .dns_resolver(resolver)
         .connect_timeout(settings.connect_timeout)
         .read_timeout(settings.read_timeout)
         .user_agent(settings.user_agent.as_ref())

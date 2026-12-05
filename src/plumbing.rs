@@ -42,6 +42,7 @@ pub async fn run(args: &Plumbing) -> Result<()> {
         }
         Plumbing::FetchKeyConfig(fetch) => {
             let http = http::client(&http::Settings {
+                block_local_networks: false,
                 ..Default::default()
             })?;
             debug!("Fetching key config from gateway: {:?}", fetch.url);
