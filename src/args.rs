@@ -42,6 +42,8 @@ pub enum Plumbing {
     FetchKeyConfig(FetchKeyConfig),
     /// Trace the rules applying to a given destination
     TraceRules(TraceRules),
+    /// Dump the current configuration
+    DumpConfig(DumpConfig),
     /// Generate shell completions
     Completions(Completions),
 }
@@ -74,6 +76,13 @@ pub struct TraceRules {
     pub config: PathBuf,
     /// The destination, e.g. example.com or example.com/foo/bar
     pub destination: String,
+}
+
+#[derive(Debug, Parser)]
+pub struct DumpConfig {
+    /// Path to the configuration file
+    #[arg(short = 'c', long)]
+    pub config: PathBuf,
 }
 
 #[derive(Debug, Parser)]

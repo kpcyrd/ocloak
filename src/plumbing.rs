@@ -120,6 +120,10 @@ pub async fn run(args: &Plumbing) -> Result<()> {
 
             info!("Refusing request for host {:?}, no rule matched", dest.host);
         }
+        Plumbing::DumpConfig(dump) => {
+            let config = Config::load(&dump.config).await?;
+            println!("{config:#?}");
+        }
         Plumbing::Completions(completions) => {
             clap_complete::generate(
                 completions.shell,
