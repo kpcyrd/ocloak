@@ -267,6 +267,7 @@ mod tests {
     async fn reqwest_identifies_dns_errors() {
         let client = client(&Settings {
             system_proxy: false,
+            block_local_networks: true,
             ..Default::default()
         })
         .unwrap();
@@ -280,6 +281,7 @@ mod tests {
     async fn reqwest_identifies_localhost_error() {
         let client = client(&Settings {
             system_proxy: false,
+            block_local_networks: true,
             ..Default::default()
         })
         .unwrap();
