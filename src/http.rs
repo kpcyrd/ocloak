@@ -174,7 +174,12 @@ pub async fn probe_tor_availability() -> Option<Url> {
     // Each individual step must not exceed the timeout
     const TIMEOUT: Duration = Duration::from_millis(200);
 
-    for url in ["socks5h://[::1]:9050", "socks5h://[::1]:9150"] {
+    for url in [
+        "socks5h://[::1]:9050",
+        "socks5h://[::1]:9150",
+        "socks5h://127.0.0.1:9050",
+        "socks5h://127.0.0.1:9150",
+    ] {
         let Ok(url) = Url::parse(url) else { continue };
         let addr = url.authority();
         trace!("Probing Tor availability at {:?}", addr);
