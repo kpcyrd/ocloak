@@ -62,6 +62,9 @@ pub struct QueryHttpsRr {
 pub struct FetchKeyConfig {
     /// URL of the OHTTP gateway endpoint
     pub url: String,
+    /// Don't probe for Tor availability, still use system proxy if set
+    #[arg(long)]
+    pub skip_proxy: bool,
 }
 
 #[derive(Debug, Parser)]

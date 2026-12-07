@@ -51,7 +51,7 @@ pub async fn run(args: &Plumbing) -> Result<()> {
                 .with_context(|| format!("Failed to parse url: {:?}", fetch.url))?;
 
             // Skip automatic proxy if the request is unencrypted http, or the URL is to an IP address (no domain)
-            let skip_proxy = url.scheme() == "http" || url.domain().is_none();
+            let skip_proxy = fetch.skip_proxy || url.scheme() == "http" || url.domain().is_none();
 
             if !skip_proxy && let Some(proxy) = http::probe_tor_availability().await {
                 http.proxy = Some(proxy);
