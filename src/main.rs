@@ -31,7 +31,7 @@ async fn main() -> Result<()> {
 
     match args.subcommand {
         Subcommand::Daemon(daemon) => {
-            let config_path = daemon.config;
+            let config_path = daemon.config.path;
             let config = Config::load(&config_path).await?;
             let bind_addr = daemon.bind_addr.unwrap_or(config.daemon.bind_addr);
 

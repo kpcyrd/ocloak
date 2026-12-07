@@ -23,13 +23,19 @@ pub enum Subcommand {
 }
 
 #[derive(Debug, Parser)]
+pub struct Config {
+    /// Path to the configuration file
+    #[arg(short = 'c', long = "config")]
+    pub path: PathBuf,
+}
+
+#[derive(Debug, Parser)]
 pub struct Daemon {
     /// The address to bind the daemon to
     #[arg(short = 'B', long, env = "BIND_ADDR")]
     pub bind_addr: Option<SocketAddr>,
-    /// Path to the configuration file
-    #[arg(short = 'c', long)]
-    pub config: PathBuf,
+    #[command(flatten)]
+    pub config: Config,
 }
 
 #[derive(Debug, Parser)]
@@ -71,18 +77,16 @@ pub struct FetchKeyConfig {
 
 #[derive(Debug, Parser)]
 pub struct TraceRules {
-    /// Path to the configuration file
-    #[arg(short = 'c', long)]
-    pub config: PathBuf,
+    #[command(flatten)]
+    pub config: Config,
     /// The destination, e.g. example.com or example.com/foo/bar
     pub destination: String,
 }
 
 #[derive(Debug, Parser)]
 pub struct DumpConfig {
-    /// Path to the configuration file
-    #[arg(short = 'c', long)]
-    pub config: PathBuf,
+    #[command(flatten)]
+    pub config: Config,
 }
 
 #[derive(Debug, Parser)]

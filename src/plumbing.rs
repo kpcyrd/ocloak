@@ -87,7 +87,7 @@ pub async fn run(args: &Plumbing) -> Result<()> {
             }
         }
         Plumbing::TraceRules(trace) => {
-            let config = Config::load(&trace.config).await?;
+            let config = Config::load(&trace.config.path).await?;
             let dest = Destination::parse(&trace.destination)
                 .with_context(|| format!("Invalid destination: {:?}", trace.destination))?;
 
@@ -121,7 +121,7 @@ pub async fn run(args: &Plumbing) -> Result<()> {
             info!("Refusing request for host {:?}, no rule matched", dest.host);
         }
         Plumbing::DumpConfig(dump) => {
-            let config = Config::load(&dump.config).await?;
+            let config = Config::load(&dump.config.path).await?;
             println!("{config:#?}");
         }
         Plumbing::Completions(completions) => {
