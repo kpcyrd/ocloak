@@ -23,7 +23,7 @@ log = "0.4"
 memchr = "2"
 moka = { version = "0.12", features = ["future"] }
 ohttp = { version = "0.8", default-features = false, features = ["rust-hpke"] }
-reqwest = { version = "0.13", features = ["stream"] }
+reqwest = { version = "0.13", features = ["socks", "stream"] }
 serde = { version = "1", features = ["derive"] }
 serde_with = { version = "3", default-features = false, features = ["alloc", "macros"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }

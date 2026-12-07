@@ -9,7 +9,13 @@ use reqwest::{
 use std::borrow::Cow;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::time::Duration;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpStream,
+    time::timeout,
+};
 use tower_service::Service;
+use url::Url;
 
 const LOCAL_NETWORKS: &[IpNetwork] = &[
     // 0.0.0.0/8
@@ -106,6 +112,7 @@ impl Resolve for Resolver {
 pub struct Settings<'a> {
     pub system_proxy: bool,
     pub block_local_networks: bool,
+    pub proxy: Option<Url>,
     pub user_agent: Cow<'a, str>,
     pub connect_timeout: Duration,
     pub read_timeout: Duration,
@@ -116,6 +123,7 @@ impl Default for Settings<'static> {
         Self {
             system_proxy: true,
             block_local_networks: true,
+            proxy: None,
             user_agent: Cow::Borrowed("ohttp-relay"),
             connect_timeout: Duration::from_secs(15),
             read_timeout: Duration::from_secs(30),
@@ -128,6 +136,7 @@ impl<'a> From<&'a Defaults> for Settings<'a> {
         Self {
             system_proxy: true,
             block_local_networks: true,
+            proxy: None,
             user_agent: Cow::Borrowed(&defaults.user_agent),
             connect_timeout: defaults.connect_timeout.value,
             read_timeout: defaults.read_timeout.value,
@@ -147,6 +156,11 @@ pub fn client(settings: &Settings) -> Result<reqwest::Client> {
         builder = builder.dns_resolver(resolver);
     }
 
+    if let Some(proxy) = settings.proxy.clone() {
+        debug!("Setting proxy for requests: {:?}", proxy.as_str());
+        builder = builder.proxy(reqwest::Proxy::all(proxy)?);
+    }
+
     let http = builder
         .connect_timeout(settings.connect_timeout)
         .read_timeout(settings.read_timeout)
@@ -154,6 +168,43 @@ pub fn client(settings: &Settings) -> Result<reqwest::Client> {
         .redirect(redirect::Policy::none())
         .build()?;
     Ok(http)
+}
+
+pub async fn probe_tor_availability() -> Option<Url> {
+    // Each individual step must not exceed the timeout
+    const TIMEOUT: Duration = Duration::from_millis(200);
+
+    for url in ["socks5h://[::1]:9050", "socks5h://[::1]:9150"] {
+        let Ok(url) = Url::parse(url) else { continue };
+        let addr = url.authority();
+        trace!("Probing Tor availability at {:?}", addr);
+
+        let Ok(Ok(mut socket)) = timeout(TIMEOUT, TcpStream::connect(addr)).await else {
+            trace!("Connection failed");
+            continue;
+        };
+
+        trace!("Connection succeeded, testing socks5 handshake");
+        let Ok(Ok(_)) = timeout(TIMEOUT, socket.write_all(b"\x05\x01\x00")).await else {
+            trace!("Socks5 handshake failed");
+            continue;
+        };
+
+        let mut buf = [0u8; 2];
+        let Ok(Ok(_)) = timeout(TIMEOUT, socket.read_exact(&mut buf)).await else {
+            trace!("Socks5 handshake response failed");
+            continue;
+        };
+        if buf != [0x05, 0x00] {
+            trace!("Socks5 handshake response invalid");
+            continue;
+        }
+
+        debug!("Tor may be available on {:?}", addr);
+        return Some(url);
+    }
+
+    None
 }
 
 #[cfg(test)]

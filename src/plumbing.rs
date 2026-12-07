@@ -9,6 +9,7 @@ use domain::base::Rtype;
 use domain::rdata::Https;
 use ohttp::KeyConfig;
 use std::io::{self, IsTerminal, Write};
+use url::Url;
 
 pub async fn run(args: &Plumbing) -> Result<()> {
     match args {
@@ -41,13 +42,26 @@ pub async fn run(args: &Plumbing) -> Result<()> {
             }
         }
         Plumbing::FetchKeyConfig(fetch) => {
-            let http = http::client(&http::Settings {
+            let mut http = http::Settings {
                 block_local_networks: false,
                 ..Default::default()
-            })?;
+            };
+
+            let url = Url::parse(&fetch.url)
+                .with_context(|| format!("Failed to parse url: {:?}", fetch.url))?;
+
+            // Skip automatic proxy if the request is unencrypted http, or the URL is to an IP address (no domain)
+            let skip_proxy = url.scheme() == "http" || url.domain().is_none();
+
+            if !skip_proxy && let Some(proxy) = http::probe_tor_availability().await {
+                http.proxy = Some(proxy);
+            }
+
+            let http = http::client(&http)?;
+
             debug!("Fetching key config from gateway: {:?}", fetch.url);
             let bytes = http
-                .get(&fetch.url)
+                .get(url)
                 .send()
                 .await
                 .with_context(|| format!("Failed to send http request: {:?}", fetch.url))?
