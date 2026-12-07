@@ -47,8 +47,8 @@ pub async fn run(args: &Plumbing) -> Result<()> {
                 ..Default::default()
             };
 
-            let url = Url::parse(&fetch.url)
-                .with_context(|| format!("Failed to parse url: {:?}", fetch.url))?;
+            let url = fetch.gateway.to_url();
+            let url = Url::parse(&url).with_context(|| format!("Failed to parse url: {url:?}"))?;
 
             // Skip automatic proxy if the request is unencrypted http, or the URL is to an IP address (no domain)
             let skip_proxy = fetch.skip_proxy || url.scheme() == "http" || url.domain().is_none();
@@ -59,20 +59,21 @@ pub async fn run(args: &Plumbing) -> Result<()> {
 
             let http = http::client(&http)?;
 
-            debug!("Fetching key config from gateway: {:?}", fetch.url);
+            debug!("Fetching key config from gateway: {:?}", url.as_str());
             let bytes = http
-                .get(url)
+                .get(url.clone())
                 .send()
                 .await
-                .with_context(|| format!("Failed to send http request: {:?}", fetch.url))?
+                .with_context(|| format!("Failed to send http request: {:?}", url.as_str()))?
                 .error_for_status()
-                .with_context(|| format!("Received http error: {:?}", fetch.url))?
+                .with_context(|| format!("Received http error: {:?}", url.as_str()))?
                 .bytes()
                 .await
-                .with_context(|| format!("Failed to read response body: {:?}", fetch.url))?;
+                .with_context(|| format!("Failed to read response body: {:?}", url.as_str()))?;
 
-            let keys =
-                KeyConfig::decode_list(&bytes).context("Failed to decode ohttp key config")?;
+            let keys = KeyConfig::decode_list(&bytes).with_context(|| {
+                format!("Failed to decode ohttp key config: {:?}", url.as_str())
+            })?;
 
             info!("Gateway provided {} key(s)", keys.len());
             for key in &keys {

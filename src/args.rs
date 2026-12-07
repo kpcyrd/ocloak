@@ -2,6 +2,7 @@ use clap::{ArgAction, Parser};
 use clap_complete::Shell;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::str::FromStr;
 
 #[derive(Debug, Parser)]
 #[command(version)]
@@ -27,6 +28,33 @@ pub struct Config {
     /// Path to the configuration file
     #[arg(short = 'c', long = "config")]
     pub path: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Gateway {
+    Host(String),
+    Url(String),
+}
+
+impl Gateway {
+    pub fn to_url(&self) -> String {
+        match self {
+            Gateway::Host(host) => format!("https://{}/.well-known/ohttp-gateway", host),
+            Gateway::Url(url) => url.clone(),
+        }
+    }
+}
+
+impl FromStr for Gateway {
+    type Err = !;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.contains('/') {
+            Ok(Gateway::Url(s.to_string()))
+        } else {
+            Ok(Gateway::Host(s.to_string()))
+        }
+    }
 }
 
 #[derive(Debug, Parser)]
@@ -69,7 +97,7 @@ pub struct QueryHttpsRr {
 #[derive(Debug, Parser)]
 pub struct FetchKeyConfig {
     /// URL of the OHTTP gateway endpoint
-    pub url: String,
+    pub gateway: Gateway,
     /// Don't probe for Tor availability, still use system proxy if set
     #[arg(long)]
     pub skip_proxy: bool,
