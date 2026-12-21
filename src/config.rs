@@ -14,6 +14,7 @@ use std::time::Duration;
 use tokio::fs;
 use tokio_rustls::rustls::{
     ServerConfig,
+    crypto::aws_lc_rs::default_provider,
     pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject},
 };
 
@@ -65,7 +66,8 @@ impl Shared {
         })?;
 
         // Finalize TLS config
-        let config = ServerConfig::builder()
+        let config = ServerConfig::builder_with_provider(Arc::new(default_provider()))
+            .with_safe_default_protocol_versions()?
             .with_no_client_auth()
             .with_single_cert(certs, private_key)
             .context("Failed to create TLS server config")?;
